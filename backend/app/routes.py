@@ -1,16 +1,32 @@
 """API routes: upload, invoices, match, tax-assist."""
 
+import csv
+import io
 import os
 import shutil
 import uuid
+from collections import defaultdict
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Invoice, PO, Receipt, Voucher
-from app.schemas import InvoiceOut, MatchRequest, MatchResult, TaxAssistRequest, TaxReportOut
+from app.models import Invoice, PO, Receipt, TaxReport, Voucher
+from app.schemas import (
+    AnalyticsSummaryOut,
+    InvoiceOut,
+    MatchRequest,
+    MatchResult,
+    POCreate,
+    POOut,
+    ReceiptCreate,
+    ReceiptOut,
+    TaxAssistRequest,
+    TaxReportOut,
+    VendorSpendOut,
+)
 
 router = APIRouter()
 
@@ -122,3 +138,113 @@ def tax_assist(
         return run_tax_agent(invoice_id=body.invoice_id, db=db)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
+
+
+@router.get("/analytics", response_model=AnalyticsSummaryOut)
+def get_analytics(db: Session = Depends(get_db)) -> AnalyticsSummaryOut:
+    """Return aggregated spend, counts, and top vendors for the dashboard."""
+    invoices = db.query(Invoice).all()
+    amounts = [float(inv.amount) for inv in invoices if inv.amount is not None]
+    total_spend = round(sum(amounts), 2)
+    avg_amount = round(total_spend / len(amounts), 2) if amounts else 0.0
+
+    vendor_totals: dict[str, list[float]] = defaultdict(list)
+    for inv in invoices:
+        vendor_name = (inv.vendor or "Unknown Vendor").strip() or "Unknown Vendor"
+        vendor_totals[vendor_name].append(float(inv.amount or 0.0))
+
+    top_vendors = [
+        VendorSpendOut(
+            vendor=vendor,
+            total_spend=round(sum(vals), 2),
+            invoice_count=len(vals),
+        )
+        for vendor, vals in sorted(
+            vendor_totals.items(), key=lambda kv: sum(kv[1]), reverse=True
+        )[:5]
+    ]
+
+    return AnalyticsSummaryOut(
+        total_invoices=len(invoices),
+        total_spend=total_spend,
+        avg_invoice_amount=avg_amount,
+        total_vouchers=db.query(Voucher).count(),
+        total_pos=db.query(PO).count(),
+        total_receipts=db.query(Receipt).count(),
+        top_vendors=top_vendors,
+    )
+
+
+@router.get("/invoices/export")
+def export_invoices_csv(db: Session = Depends(get_db)) -> StreamingResponse:
+    """Export all invoices as a downloadable CSV file."""
+    rows = db.query(Invoice).order_by(Invoice.created_at.desc()).all()
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["ID", "Date", "Vendor", "Amount", "Created At"])
+    for r in rows:
+        writer.writerow([
+            r.id,
+            r.date.isoformat() if r.date else "",
+            r.vendor or "",
+            f"{r.amount:.2f}" if r.amount is not None else "",
+            r.created_at.isoformat(),
+        ])
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="invoices_export.csv"'},
+    )
+
+
+@router.delete("/invoices/{invoice_id}")
+def delete_invoice(invoice_id: int, db: Session = Depends(get_db)) -> dict:
+    """Delete an invoice and its associated vouchers and tax reports."""
+    inv = db.query(Invoice).filter(Invoice.id == invoice_id).first()
+    if not inv:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    db.query(Voucher).filter(Voucher.invoice_id == invoice_id).delete()
+    db.query(TaxReport).filter(TaxReport.invoice_id == invoice_id).delete()
+    db.delete(inv)
+    db.commit()
+    return {"deleted": True, "id": invoice_id}
+
+
+@router.post("/pos", response_model=POOut)
+def create_po(body: POCreate, db: Session = Depends(get_db)) -> POOut:
+    """Create a Purchase Order for three-way matching."""
+    po = PO(details=body.model_dump())
+    db.add(po)
+    db.commit()
+    db.refresh(po)
+    return POOut(id=po.id, details=po.details, created_at=po.created_at.isoformat())
+
+
+@router.get("/pos", response_model=list[POOut])
+def list_pos(db: Session = Depends(get_db)) -> list[POOut]:
+    """List all Purchase Orders."""
+    rows = db.query(PO).order_by(PO.created_at.desc()).all()
+    return [POOut(id=r.id, details=r.details, created_at=r.created_at.isoformat()) for r in rows]
+
+
+@router.post("/receipts", response_model=ReceiptOut)
+def create_receipt(body: ReceiptCreate, db: Session = Depends(get_db)) -> ReceiptOut:
+    """Create a Goods Receipt for three-way matching."""
+    receipt = Receipt(details=body.model_dump())
+    db.add(receipt)
+    db.commit()
+    db.refresh(receipt)
+    return ReceiptOut(
+        id=receipt.id, details=receipt.details, created_at=receipt.created_at.isoformat()
+    )
+
+
+@router.get("/receipts", response_model=list[ReceiptOut])
+def list_receipts(db: Session = Depends(get_db)) -> list[ReceiptOut]:
+    """List all Goods Receipts."""
+    rows = db.query(Receipt).order_by(Receipt.created_at.desc()).all()
+    return [
+        ReceiptOut(id=r.id, details=r.details, created_at=r.created_at.isoformat())
+        for r in rows
+    ]

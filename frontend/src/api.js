@@ -35,3 +35,27 @@ export async function getTaxReport(invoiceId) {
   const { data } = await api.post('/tax-assist', { invoice_id: invoiceId })
   return data
 }
+
+export async function getAnalytics() {
+  const { data } = await api.get('/analytics')
+  return data
+}
+
+export async function deleteInvoice(invoiceId) {
+  const { data } = await api.delete(`/invoices/${invoiceId}`)
+  return data
+}
+
+export function getExportCsvUrl() {
+  return `${baseURL}/invoices/export`
+}
+
+export async function createPO(body) {
+  const { data } = await api.post('/pos', body)
+  return data
+}
+
+export async function createReceipt(body) {
+  const { data } = await api.post('/receipts', body)
+  return data
+}

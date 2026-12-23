@@ -1,22 +1,40 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { getAnalytics } from '../api'
 import UploadForm from '../components/UploadForm'
 
-const highlights = [
-  {
-    title: 'OCR + LLM Extraction',
-    desc: 'Extracts vendor, invoice date, line items, and totals from PDFs or images via LangGraph.',
-  },
-  {
-    title: '3-Way PO Matching',
-    desc: 'Cross-checks invoices against purchase orders and receipts to flag discrepancies.',
-  },
-  {
-    title: 'Tax & VAT Insights',
-    desc: 'Generates tax summaries, deduction flags, and filing-ready reports automatically.',
-  },
-]
-
 export default function Home() {
+  const [analytics, setAnalytics] = useState(null)
+
+  useEffect(() => {
+    getAnalytics()
+      .then(setAnalytics)
+      .catch(() => setAnalytics(null))
+  }, [])
+
+  const stats = [
+    {
+      label: 'Total Invoices',
+      value: analytics ? analytics.total_invoices : '—',
+    },
+    {
+      label: 'Total Spend',
+      value: analytics ? `$${analytics.total_spend.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—',
+    },
+    {
+      label: 'Avg Invoice',
+      value: analytics ? `$${analytics.avg_invoice_amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—',
+    },
+    {
+      label: 'Vouchers / POs',
+      value: analytics ? `${analytics.total_vouchers} / ${analytics.total_pos}` : '—',
+    },
+  ]
+
+  const maxVendorSpend = analytics?.top_vendors?.length
+    ? Math.max(...analytics.top_vendors.map((v) => v.total_spend), 1)
+    : 1
+
   return (
     <div className="space-y-8">
       <div>
@@ -32,14 +50,18 @@ export default function Home() {
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        {highlights.map((item) => (
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {stats.map((s) => (
           <div
-            key={item.title}
+            key={s.label}
             className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
           >
-            <h3 className="text-sm font-semibold text-gray-900">{item.title}</h3>
-            <p className="mt-1 text-xs leading-relaxed text-gray-500">{item.desc}</p>
+            <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
+              {s.label}
+            </p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums text-gray-900">
+              {s.value}
+            </p>
           </div>
         ))}
       </div>
@@ -54,12 +76,39 @@ export default function Home() {
         </div>
       </section>
 
+      {analytics?.top_vendors?.length > 0 && (
+        <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm ring-1 ring-gray-100">
+          <h2 className="text-base font-semibold text-gray-900">Top Vendors by Spend</h2>
+          <div className="mt-4 space-y-3">
+            {analytics.top_vendors.map((v) => {
+              const pct = Math.max(8, Math.round((v.total_spend / maxVendorSpend) * 100))
+              return (
+                <div key={v.vendor} className="space-y-1">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="font-medium text-gray-700">{v.vendor}</span>
+                    <span className="tabular-nums text-gray-500">
+                      ${v.total_spend.toFixed(2)} ({v.invoice_count})
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
+                    <div
+                      className="h-full rounded-full bg-violet-600"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
       <p className="text-sm text-gray-500">
         Need test data? Try <code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs">samples/sample_invoice.png</code>, then visit{' '}
         <Link to="/invoices" className="font-medium text-violet-700 hover:underline">
           Invoices
         </Link>{' '}
-        for matching and tax assistance.
+        for matching, CSV export, and tax assistance.
       </p>
     </div>
   )

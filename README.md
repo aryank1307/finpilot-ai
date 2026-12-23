@@ -2,11 +2,19 @@
 
 **Automate invoice OCR extraction, voucher entry, three-way PO matching, and tax filing summaries with local LLMs (Ollama) or OpenAI.**
 
-Built by **Aryan Khatri** (`@aryan1307`) with **FastAPI**, **LangGraph**, **React + Vite + Tailwind CSS**, and **Ollama (`llama3`)**.
+Built by **Aryan Khatri** (`@aryank1307`) as an extended fork of [`GioDio1002/invoice-ai-agent`](https://github.com/GioDio1002/invoice-ai-agent) (MIT License), using **FastAPI**, **LangGraph**, **React + Vite + Tailwind CSS**, and **Ollama (`llama3`)**.
 
 ---
 
-## Key Features
+## Key Extensions & Contributions
+
+On top of the base OCR + LangGraph invoice pipeline, this fork adds:
+- **Ledger Analytics API & Dashboard KPIs** (`GET /api/analytics`): Live total invoices, total spend, average invoice amount, voucher/PO counts, and a top-vendors spend breakdown chart.
+- **Invoice Management & CSV Export**: Search/filter by vendor, ID, or date; delete invoices with cascading voucher/tax-report cleanup (`DELETE /api/invoices/{id}`); and one-click CSV export (`GET /api/invoices/export`).
+- **Purchase Order & Receipt APIs** (`POST/GET /api/pos`, `POST/GET /api/receipts`): Full CRUD support for POs and goods receipts so three-way matching works end-to-end.
+- **Modern LangChain-Ollama Integration & Tests**: Migrated `ChatOllama` to `langchain-ollama`, added `tests/test_extensions.py` (`10/10` pytest passing), and included a ready-to-run sample invoice & demo guide.
+
+## Core Features
 
 - **Invoice Recognition (LangGraph Pipeline)**: Upload PDFs or images; runs `ingest -> OCR -> LLM extraction -> validation` to extract vendor, date, line items, and totals.
 - **Automatic Voucher Entry**: Generates structured accounting vouchers from extracted invoice data and persists them in SQLite.
