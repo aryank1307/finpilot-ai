@@ -11,7 +11,10 @@ def get_llm():
     if os.getenv("OPENAI_API_KEY"):
         from langchain_openai import ChatOpenAI
         return ChatOpenAI(model="gpt-4o-mini", temperature=0)
-    from langchain_community.chat_models import ChatOllama
+    try:
+        from langchain_ollama import ChatOllama
+    except ImportError:
+        from langchain_community.chat_models import ChatOllama
     base_url = os.getenv("OLLAMA_HOST", "http://localhost:11434")
     return ChatOllama(model=os.getenv("OLLAMA_MODEL", "llama3"), base_url=base_url)
 

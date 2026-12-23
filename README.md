@@ -1,31 +1,82 @@
-# AI Finance Robot
+# FinPilot AI — Invoice & Tax Assistant
 
-**Automates invoice recognition, voucher entry, three-way matching, and tax assistance for small businesses.**
+**Automate invoice OCR extraction, voucher entry, three-way PO matching, and tax filing summaries with local LLMs (Ollama) or OpenAI.**
 
-Saves SMEs **~$50K/year** by replacing 3 finance roles: data entry, matching, and tax prep.
+Built by **Aryan Khatri** (`@aryan1307`) with **FastAPI**, **LangGraph**, **React + Vite + Tailwind CSS**, and **Ollama (`llama3`)**.
 
-## Features
+---
 
-- **Invoice Recognition**: Upload PDFs or images; OCR + LLM extracts date, amount, vendor, line items.
-- **Automatic Voucher Entry**: Generate accounting vouchers from extracted data; store in DB.
-- **Three-Way Matching**: Compare invoice vs. purchase order vs. receipt; flag mismatches.
-- **Tax Filing Assistance**: VAT/GST summaries, deduction flags, filing suggestions from extracted data.
+## Key Features
+
+- **Invoice Recognition (LangGraph Pipeline)**: Upload PDFs or images; runs `ingest -> OCR -> LLM extraction -> validation` to extract vendor, date, line items, and totals.
+- **Automatic Voucher Entry**: Generates structured accounting vouchers from extracted invoice data and persists them in SQLite.
+- **Three-Way Matching**: Cross-checks invoices against purchase orders and receipts to flag quantity or price discrepancies.
+- **Tax & VAT Assistance**: Produces VAT/GST summaries, deduction flags, and filing-ready reports.
+- **Privacy-First Local AI**: Runs 100% locally via Docker Compose + Ollama (`llama3`), with optional OpenAI support (`OPENAI_API_KEY`).
+
+---
+
+## Screenshots
+
+### Dashboard & Invoice Upload
+![FinPilot AI Dashboard](docs/screenshots/dashboard.png)
+
+### Invoices & Three-Way Matching
+![FinPilot AI Invoices](docs/screenshots/invoices.png)
+
+### Tax & VAT Reports
+![FinPilot AI Reports](docs/screenshots/reports.png)
+
+### Interactive API Docs (FastAPI Swagger UI)
+![FinPilot AI API Docs](docs/screenshots/api-docs.png)
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[React + Vite UI] -->|REST /api| B[FastAPI Backend]
+    B --> LG[LangGraph Pipeline: Ingest -> OCR -> Extract -> Validate]
+    LG -->|Tesseract / PyPDF2| OCR[Text Extraction]
+    LG -->|llama3 / OpenAI| LLM[Structured JSON Parser]
+    B --> DB[(SQLite + FAISS RAG)]
+    LLM --> O[Ollama Container]
+```
+
+---
 
 ## Tech Stack
 
-- **Frontend**: React (Vite), Tailwind CSS v4 (Untitled UI–style layout & tokens)
-- **Backend**: Python, FastAPI, SQLAlchemy (SQLite)
-- **AI**: LangGraph invoice ingest pipeline (OCR → extract → validate), LangChain agents for match/tax, Ollama or OpenAI, FAISS RAG
+- **Frontend**: React 18, Vite 5, Tailwind CSS v4, React Router
+- **Backend**: Python 3.11, FastAPI, SQLAlchemy (SQLite), Tesseract OCR, PyPDF2
+- **AI / Orchestration**: LangGraph, LangChain, Ollama (`llama3`) / OpenAI, FAISS
 
-## Quick Start (Local)
+---
 
-### Prerequisites
+## Quick Start
 
-- Python 3.11+, Node 18+, [Ollama](https://ollama.ai) (for local LLM)
-- Optional: Docker & Docker Compose
+### Option 1: Docker Compose (Recommended)
 
-### 1. Backend
+1. Copy the environment template:
+   ```bash
+   cp env.example .env
+   ```
+2. Build and start all services (`frontend`, `backend`, `ollama`):
+   ```bash
+   docker compose up -d --build
+   ```
+3. Pull the local LLM model (one-time):
+   ```bash
+   docker exec invoice-ai-agent-ollama-1 ollama pull llama3
+   ```
+4. Open the app:
+   - **Frontend**: http://localhost:3001
+   - **Backend API Docs**: http://localhost:8000/docs
 
+### Option 2: Local Development (Without Docker)
+
+#### 1. Backend
 ```bash
 cd backend
 python -m venv .venv
@@ -34,66 +85,39 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-### 2. Frontend
-
+#### 2. Frontend
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-### 3. Ollama (local LLM)
-
+#### 3. Ollama
 ```bash
 ollama pull llama3
 ```
-
 Open **http://localhost:5173** (Vite) and **http://localhost:8000/docs** (API).
 
-### Docker (all-in-one)
+---
 
-```bash
-docker-compose up
-```
+## Try the Demo
 
-Then open **http://localhost:3000** (frontend) and **http://localhost:8000** (backend).
+A ready-to-use sample invoice and walkthrough are included in [`samples/`](samples/):
 
-## Project Structure
+1. Open **http://localhost:3001**.
+2. Upload [`samples/sample_invoice.png`](samples/sample_invoice.png).
+3. Inspect the extracted record in **Invoices**, run **Match**, and generate a summary in **Reports**.
 
-```
-ai-finance-robot/
-├── backend/          # FastAPI app, agents, RAG, DB
-├── frontend/         # React + Vite + MUI
-├── docker-compose.yml
-└── README.md
-```
+See [`samples/DEMO_GUIDE.md`](samples/DEMO_GUIDE.md) for the full step-by-step guide.
 
-## Environment
-
-Copy `env.example` to `.env` and set as needed:
-
-- `OLLAMA_HOST` — Ollama API URL (default `http://localhost:11434`)
-- `DB_URL` — SQLite path (default `sqlite:///./app.db`)
-- `OPENAI_API_KEY` — optional; if set, use OpenAI for LLM and embeddings instead of Ollama
-
-## Demo Flow
-
-1. Start backend and frontend (or `docker-compose up`).
-2. Open the app; upload an invoice (PDF or image) on the Dashboard.
-3. Go to **Invoices** to see the extracted list (date, vendor, amount).
-4. Use **Match** to run three-way matching (invoice vs PO/receipt when provided).
-5. Use **Tax** to generate a VAT/tax report and filing suggestions.
+---
 
 ## Testing
 
 - **Backend**: `cd backend && pytest`
 - **Frontend**: `cd frontend && npm test`
 
-## Contributing
-
-1. Fork the repo; create a branch for your change.
-2. Run tests and keep the codebase formatted.
-3. Open a PR with a short description of the change.
+---
 
 ## License
 

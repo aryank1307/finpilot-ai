@@ -10,14 +10,17 @@ const navClass = ({ isActive }) =>
 
 export default function Layout({ children }) {
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/80 backdrop-blur-md">
+    <div className="flex min-h-screen flex-col bg-gray-50">
+      <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <NavLink
             to="/"
-            className="text-lg font-semibold tracking-tight text-gray-900"
+            className="flex items-center gap-2.5 text-lg font-semibold tracking-tight text-gray-900"
           >
-            AI Finance Robot
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-600 text-sm font-bold text-white shadow-sm">
+              FP
+            </span>
+            <span>FinPilot AI</span>
           </NavLink>
           <nav className="flex flex-wrap items-center gap-1">
             <NavLink to="/" className={navClass} end>
@@ -32,7 +35,12 @@ export default function Layout({ children }) {
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+        {children}
+      </main>
+      <footer className="border-t border-gray-200 bg-white py-4 text-center text-xs text-gray-500">
+        FinPilot AI &middot; Built by Aryan Khatri &middot; Powered by FastAPI, LangGraph &amp; Ollama
+      </footer>
     </div>
   )
 }
